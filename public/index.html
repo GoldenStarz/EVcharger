@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV Charging Station Finder</title>
+  <style>
+    :root {
+      --bg: #f4f8fb;
+      --panel: rgba(255,255,255,0.88);
+      --panel-strong: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #dffaf6;
+      --accent: #22c55e;
+      --text: #10212f;
+      --muted: #516274;
+      --border: rgba(17, 94, 89, 0.1);
+      --danger: #dc2626;
+      --shadow: 0 18px 40px rgba(15, 118, 110, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(45, 212, 191, 0.18), transparent 24%),
+        linear-gradient(180deg, #edf7fb 0%, #f7fafc 100%);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: clamp(18px, 3vw, 32px);
+    }
+
+    .header {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0a3d39 0%, #0f766e 38%, #14b8a6 100%);
+      color: white;
+      border-radius: 24px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .header::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), transparent 45%);
+      pointer-events: none;
+    }
+
+    .header h1 {
+      position: relative;
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 3vw, 2.8rem);
+      letter-spacing: -0.05em;
+    }
+
+    .header p {
+      position: relative;
+      margin: 0;
+      opacity: 0.92;
+      font-size: 1rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      backdrop-filter: blur(10px);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(17, 94, 89, 0.12);
+      font-size: 0.95rem;
+      transition: all 0.2s ease;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: rgba(20, 184, 166, 0.7);
+      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.12);
+    }
+
+    button {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 10px 18px rgba(15, 118, 110, 0.18);
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, #edf7f6, #e1f3f0);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    button.danger {
+      background: linear-gradient(135deg, #ef4444, #d92d20);
+    }
+
+    .stations {
+      display: grid;
+      gap: 14px;
+    }
+
+    .station-card {
+      border: 1px solid rgba(15, 118, 110, 0.09);
+      border-radius: 16px;
+      padding: 18px 18px 14px;
+      background: linear-gradient(180deg, #ffffff, #f7fdff);
+      box-shadow: 0 12px 20px rgba(16, 33, 47, 0.03);
+    }
+
+    .station-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .badge {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .badge.available {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge.unavailable {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .station-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .details h2, .booking-panel h2 {
+      margin-top: 0;
+    }
+
+    .details .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #edf2f7;
+      color: var(--muted);
+    }
+
+    form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .error {
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 4px;
+      min-height: 1em;
+    }
+
+    .booking-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .booking-item {
+      border: 1px solid rgba(17, 94, 89, 0.08);
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fcfffe, #f5faf9);
+      padding: 14px 14px 12px;
+    }
+
+    .booking-item strong {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .booking-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .booking-status.confirmed {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .booking-status.cancelled {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .controls, .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .header {
+        padding: 22px 20px;
+      }
+
+      .header h1 {
+        font-size: 1.6rem;
+      }
+
+      .station-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+
+      button, input, select {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>EV Charging Station Finder</h1>
+      <p>Discover charging stations and reserve a slot in minutes.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Available Stations</h2>
+        <div class="controls">
+          <input id="searchInput" type="text" placeholder="Search station, state, district, city, or type" />
+          <select id="locationFilter">
+            <option value="">All states/districts/cities</option>
+          </select>
+          <select id="typeFilter">
+            <option value="">All charging types</option>
+          </select>
+          <button id="filterButton">Filter</button>
+          <button id="nearbyButton" class="secondary" type="button">Nearby</button>
+        </div>
+
+        <div id="stationsList" class="stations"></div>
+      </section>
+
+      <aside>
+        <section class="panel details">
+          <h2>Station Details</h2>
+          <div id="stationDetails">Select a station to view details.</div>
+        </section>
+
+        <section class="panel booking-panel">
+          <h2>Book a Charging Slot</h2>
+          <form id="bookingForm">
+            <div class="form-grid">
+              <input name="userName" placeholder="Full name" required />
+              <input name="userEmail" type="email" placeholder="Email" required />
+              <input name="phone" placeholder="Phone" required />
+              <input name="vehicleInfo" placeholder="Vehicle info" required />
+            </div>
+
+            <div class="form-grid">
+              <input name="date" type="date" required />
+              <input name="time" type="time" required />
+              <input name="durationHours" type="number" min="1" max="12" value="1" required />
+              <input name="stationName" placeholder="Selected station" readonly />
+            </div>
+
+            <input name="stationId" type="hidden" />
+            <div id="bookingError" class="error"></div>
+            <button type="submit">Confirm Booking</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <section class="panel" style="margin-top: 24px;">
+      <h2>Your Bookings</h2>
+      <div id="bookingsList" class="booking-list"></div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:8081';
+    let allStations = [];
+    let selectedStationId = null;
+    let userLocation = null;
+
+    const stationsList = document.getElementById('stationsList');
+    const stationDetails = document.getElementById('stationDetails');
+    const bookingsList = document.getElementById('bookingsList');
+    const bookingError = document.getElementById('bookingError');
+    const bookingForm = document.getElementById('bookingForm');
+
+    async function fetchJson(url, options = {}) {
+      const response = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || 'Request failed');
+      }
+      return data;
+    }
+
+    function renderStations(stations) {
+      stationsList.innerHTML = '';
+
+      if (!stations.length) {
+        stationsList.innerHTML = '<p>No stations match your filters.</p>';
+        return;
+      }
+
+      stations.forEach((station) => {
+        const card = document.createElement('div');
+        card.className = 'station-card';
+        const place = station.location || `${station.city || ''}, ${station.state || ''}`;
+        const distanceMarkup = Number.isFinite(station.distanceKm)
+          ? `<span class="badge">${station.distanceKm} km away</span>`
+          : '';
+        card.innerHTML = `
+          <h3>${station.name}</h3>
+          <div class="meta">
+            <span class="badge">${place}</span>
+            <span class="badge">${station.chargingType}</span>
+            ${distanceMarkup}
+            <span class="badge ${station.availability ? 'available' : 'unavailable'}">
+              ${station.availability ? 'Available' : 'Busy'}
+            </span>
+          </div>
+          <div>${station.address}</div>
+          <div class="station-actions">
+            <button class="secondary" data-id="${station.id || station._id}">View</button>
+            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${station.address}, ${station.city || station.location}, ${station.district || ''}, ${station.state || ''}`)}" target="_blank" rel="noopener noreferrer">
+              <button type="button" class="secondary">Map</button>
+            </a>
+            <button data-id="${station.id || station._id}" ${station.availability ? '' : 'disabled'}>Book</button>
+          </div>
+        `;
+
+        const viewButton = card.querySelectorAll('button')[0];
+        const mapButton = card.querySelectorAll('button')[1];
+        const bookButton = card.querySelectorAll('button')[2];
+
+        viewButton.addEventListener('click', () => selectStation(station));
+        bookButton.addEventListener('click', () => selectStation(station, true));
+        stationsList.appendChild(card);
+      });
+    }
+
+    function renderDetails(station) {
+      if (!station) {
+        stationDetails.textContent = 'Select a station to view details.';
+        return;
+      }
+
+      const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${station.address}, ${station.city || station.location}, ${station.district || ''}, ${station.state || ''}`)}`;
+
+      stationDetails.innerHTML = `
+        <h3>${station.name}</h3>
+        <div class="info-row"><span>Location</span><strong>${station.location || 'N/A'}</strong></div>
+        <div class="info-row"><span>State</span><strong>${station.state || 'N/A'}</strong></div>
+        <div class="info-row"><span>District</span><strong>${station.district || 'N/A'}</strong></div>
+        <div class="info-row"><span>City</span><strong>${station.city || 'N/A'}</strong></div>
+        <div class="info-row"><span>Address</span><strong>${station.address}</strong></div>
+        <div class="info-row"><span>Charging Type</span><strong>${station.chargingType}</strong></div>
+        <div class="info-row"><span>Availability</span><strong>${station.availability ? 'Available' : 'Unavailable'}</strong></div>
+        <div class="info-row"><span>Hours</span><strong>${station.operatingHours}</strong></div>
+        <div class="info-row"><span>Contact</span><strong>${station.contact}</strong></div>
+        <div style="margin-top: 12px;">
+          <a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer">
+            <button type="button" style="width: auto;">Open in Google Maps</button>
+          </a>
+        </div>
+      `;
+    }
+
+    function populateFilters(stations) {
+      const locationSet = new Set(stations.flatMap((s) => [s.state, s.district, s.city, s.location].filter(Boolean)));
+      const typeSet = new Set(stations.map(s => s.chargingType));
+
+      const locationFilter = document.getElementById('locationFilter');
+      const typeFilter = document.getElementById('typeFilter');
+
+      locationFilter.innerHTML = '<option value="">All states/districts/cities</option>' + [...locationSet].map(loc => `<option value="${loc}">${loc}</option>`).join('');
+      typeFilter.innerHTML = '<option value="">All charging types</option>' + [...typeSet].map(type => `<option value="${type}">${type}</option>`).join('');
+    }
+
+    function selectStation(station, shouldBook = false) {
+      selectedStationId = station.id || station._id;
+      renderDetails(station);
+      bookingForm.stationId.value = selectedStationId;
+      bookingForm.stationName.value = station.name;
+
+      if (shouldBook) {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      }
+    }
+
+    async function loadStations() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('searchInput').value.trim();
+      const location = document.getElementById('locationFilter').value;
+      const type = document.getElementById('typeFilter').value;
+
+      if (q) params.set('q', q);
+      if (location) params.set('location', location);
+      if (type) params.set('chargingType', type);
+      if (userLocation) {
+        params.set('lat', userLocation.latitude);
+        params.set('lon', userLocation.longitude);
+      }
+
+      const response = await fetchJson(`${API_BASE}/stations?${params.toString()}`);
+      allStations = response;
+      renderStations(response);
+      populateFilters(response);
+
+      if (selectedStationId) {
+        const station = response.find((item) => (item.id || item._id) === selectedStationId);
+        if (station) renderDetails(station);
+      }
+    }
+
+    async function loadBookings() {
+      const data = await fetchJson(`${API_BASE}/bookings`);
+      bookingsList.innerHTML = '';
+
+      if (!data.length) {
+        bookingsList.innerHTML = '<p>No bookings yet.</p>';
+        return;
+      }
+
+      data.forEach((booking) => {
+        const item = document.createElement('div');
+        item.className = 'booking-item';
+        item.innerHTML = `
+          <strong>${booking.userName} • ${booking.status}</strong>
+          <div>${booking.stationName} • ${booking.date} at ${booking.time}</div>
+          <div>${booking.vehicleInfo} • ${booking.durationHours} hours</div>
+          <div class="station-actions" style="margin-top: 12px;">
+            <button class="secondary" type="button" data-action="update" data-id="${booking.id || booking._id}">Update</button>
+            <button class="danger" type="button" data-action="cancel" data-id="${booking.id || booking._id}">Cancel</button>
+          </div>
+        `;
+
+        item.querySelector('[data-action="update"]').addEventListener('click', async () => {
+          const nextDate = prompt('Enter new booking date (YYYY-MM-DD):', booking.date || '');
+          if (!nextDate) return;
+
+          const nextTime = prompt('Enter new booking time (HH:MM):', booking.time || '');
+          if (!nextTime) return;
+
+          try {
+            await fetchJson(`${API_BASE}/bookings/${booking.id || booking._id}`, {
+              method: 'PUT',
+              body: JSON.stringify({
+                ...booking,
+                date: nextDate,
+                time: nextTime,
+                status: booking.status || 'Confirmed'
+              })
+            });
+            await loadBookings();
+            alert('Booking updated successfully.');
+          } catch (error) {
+            alert(error.message);
+          }
+        });
+
+        item.querySelector('[data-action="cancel"]').addEventListener('click', async () => {
+          try {
+            await fetchJson(`${API_BASE}/bookings/${booking.id || booking._id}/cancel`, {
+              method: 'PATCH'
+            });
+            await loadBookings();
+            alert('Booking cancelled.');
+          } catch (error) {
+            alert(error.message);
+          }
+        });
+
+        bookingsList.appendChild(item);
+      });
+    }
+
+    bookingForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      bookingError.textContent = '';
+
+      const formData = new FormData(bookingForm);
+      const payload = Object.fromEntries(formData.entries());
+
+      if (!payload.stationId) {
+        bookingError.textContent = 'Please select a station first.';
+        return;
+      }
+
+      try {
+        const booking = await fetchJson(`${API_BASE}/bookings`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ...payload,
+            durationHours: Number(payload.durationHours),
+            status: 'Confirmed'
+          })
+        });
+
+        bookingForm.reset();
+        bookingForm.stationId.value = '';
+        bookingForm.stationName.value = '';
+        selectedStationId = null;
+        await loadBookings();
+        await loadStations();
+        alert(`Booking confirmed for ${booking.stationName}.`);
+      } catch (error) {
+        bookingError.textContent = error.message;
+      }
+    });
+
+    document.getElementById('nearbyButton').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('Your browser does not support geolocation.');
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          userLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          };
+          loadStations();
+        },
+        () => {
+          alert('Location access was denied. Please use search filters instead.');
+        }
+      );
+    });
+
+    document.getElementById('filterButton').addEventListener('click', loadStations);
+    document.getElementById('searchInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') loadStations();
+    });
+    document.getElementById('locationFilter').addEventListener('change', loadStations);
+    document.getElementById('typeFilter').addEventListener('change', loadStations);
+
+    loadStations();
+    loadBookings();
+  </script>
+</body>
+</html>
